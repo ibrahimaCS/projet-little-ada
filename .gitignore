@@ -1,0 +1,24 @@
+# Artefacts de compilation OCaml
+*.cmo
+*.cmi
+*.cmx
+*.o
+*.a
+*.cma
+*.cmxa
+
+# Fichiers générés par ocamllex et ocamlyacc
+src/lexer.ml
+src/parser.ml
+src/parser.mli
+
+# Binaires et archives
+bin/*
+!bin/.gitkeep
+*.exe
+*.tar.gz
+
+# Fichiers temporaires et éditeurs
+*~
+.DS_Store
+.vscode/
