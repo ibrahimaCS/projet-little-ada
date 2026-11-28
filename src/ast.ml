@@ -89,7 +89,7 @@ type declaration =
   (* specification procedure*)
   | DeclProc of ident * (param list) option 
   (* specification fonction*)
-  | DeclProc of ident * (param list) option * qualid
+  | DeclFunc of ident * (param list) option * qualid
   (* definition de procedure*)
   | DefProc of ident * param list option 
                  * (declaration list * instruction list * ident option) 
