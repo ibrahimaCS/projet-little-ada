@@ -215,7 +215,7 @@ alt:
 
 choices:
     | choice                             { [$1] }
-    | choice PIPE choices                { $1 :: $3 }a
+    | choice PIPE choices                { $1 :: $3 }
 ;
 
 choice:
