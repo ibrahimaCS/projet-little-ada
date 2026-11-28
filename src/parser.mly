@@ -215,7 +215,7 @@ alt:
 
 choices:
     | choice                             { [$1] }
-    | choice PIPE choices                { $1 :: $3 }
+    | choice PIPE choices                { $1 :: $3 }a
 ;
 
 choice:
@@ -289,20 +289,12 @@ op_mul:
 ;
 
 expr_pow:
-    | expr_unary power_tail
-        { match $2 with
-            | None -> $1
-            | Some e -> Binop ($1, Pow, e) }
+    | expr_primary                       { $1 }
+    | expr_primary POWER expr_primary    { Binop ($1, Pow, $3) }
+    | ABS expr_primary                   { Unop (Abs, $2) }
+    | NOT expr_primary                   { Unop (Not, $2) }
 ;
-
-power_tail:
-    |                                    { None }
-    | POWER expr_unary                   { Some $2 }
-;
-
-expr_unary:
-    | ABS expr_pow                       { Unop (Abs, $2) }
-    | NOT expr_pow                       { Unop (Not, $2) }
+expr_primary:
     | CONST                              { Cte $1 }
     | qident                             { Id $1 }
     | qident LPAREN exprs RPAREN         { Call ($1, $3) }
