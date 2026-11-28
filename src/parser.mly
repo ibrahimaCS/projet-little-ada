@@ -4,21 +4,23 @@
     open Ast
 %}
 
-%token EQ NEQ LE GE LT GT
+%token EQ NEQ LTE GTE LT GT
 %token ABS AND BEGIN CASE CONSTANT ELSE ELSIF END EXIT FOR
 %token FUNCTION GOTO IF IN IS LOOP MOD NOT NULL OR OTHERS OUT
 %token PROCEDURE RANGE REM RENAMES RETURN REVERSE SUBTYPE THEN
 %token TYPE WHEN WHILE XOR
-%token PLUS MINUS MULT SLASH POWER
+%token PLUS MINUS TIMES SLASH POWER
 %token ASSIGN ARROW DOTDOT LLABEL RLABEL
 %token LPAREN RPAREN COMMA SEMI COLON DOT PIPE
 %token <string> IDENT
-%token <Ast.const> CONST
+%token <Ast.constante> CONST
 %token EOF
 
-%nonassoc POWER
+%left AND OR ELSE THEN 
+%left EQ NEQ LTE GTE LT GT
 %left PLUS MINUS
-%left MULT SLASH MOD REM
+%left TIMES SLASH MOD REM
+%nonassoc ABS NOT POWER
 
 %type <Ast.file> file
 %start file
@@ -31,19 +33,19 @@ file:
 ;
 
 proc_body:
-    | PROCEDURE pname params IS decls BEGIN instrs END end_opt SEMI
-        { FProc ( ProcSig ($2, $3), $5, $7) }
+    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
+        { DefProc( DeclProc($2, $3), $5, $7) }
 ;
 
 func_body:
-    | FUNCTION pname params RETURN qident IS decls BEGIN instrs END end_opt SEMI
-        { FFunc (FuncSig ($2, $3, $5), $7, $9) }
+    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
+        { DeclFunc( DeclFunc($2, $3, $5), $7, $9) }
 ;
 
 /* ------------------------------------------------------------- */
-pname:
+(*pname:
     | IDENT {String.lowercase_ascii $1}
-;
+;*)
 
 
 /* ------------------------------------------------------------- */
@@ -103,28 +105,28 @@ init_opt:
 ;
 
 proc_decl:
-    | PROCEDURE pname params SEMI
+    | PROCEDURE IDENT params SEMI
         { DProcSpec (ProcSig ($2, $3)) }
-    | PROCEDURE pname params IS decls BEGIN instrs END end_opt SEMI
+    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
         { DProcBody (ProcSig ($2, $3), $5, $7) }
 ;
 
 func_decl:
-    | FUNCTION pname params RETURN qident SEMI
+    | FUNCTION IDENT params RETURN qident SEMI
         { DFuncSpec (FuncSig ($2, $3, $5)) }
-    | FUNCTION pname params RETURN qident IS decls BEGIN instrs END end_opt SEMI
+    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
         { DFuncBody (FuncSig ($2, $3, $5), $7, $9) }
 ;
 
 /* ------------------------------------------------------------- */
 idents:
-    | IDENT { [String.lowercase_ascii $1] }
-    | IDENT COMMA idents { String.lowercase_ascii $1 :: $3 }
+    | IDENT { [$1] }
+    | IDENT COMMA idents { $1 :: $3 }
 ;
 
 qident:
-    | IDENT { [String.lowercase_ascii $1] }
-    | IDENT DOT qident { String.lowercase_ascii $1 :: $3 }
+    | IDENT { [$1] }
+    | IDENT DOT qident {  $1 :: $3 }
 ;
 
 type_expr:
@@ -232,7 +234,7 @@ choice:
 /* ------------------------------------------------------------- */
 end_opt:
     |  { Nothing }
-    | pname { Present $1 }
+    | IDENT { Present $1 }
 ;
 
 /* ------------------------------------------------------------- */
@@ -285,7 +287,7 @@ expr_mul:
 ;
 
 op_mul:
-    | MULT { Mul }
+    | TIMES { Mul }
     | SLASH { Div }
     | MOD { Mod }
     | REM { Rem }
