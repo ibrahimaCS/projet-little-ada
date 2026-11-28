@@ -44,30 +44,26 @@ type mode =
   | InOut
 
 (* Paramètre formel d'une procédure ou d'une fonction *)
-type param = {
-  param_names : ident list;
-  param_mode : mode;
-  param_type : qualid;
-}
+type param = ident list * mode * qualid
 
 (* Types mutuellement récursifs de l'AST *)
 type expression =
   | Id of qualid
   | Cte of constante
   | Unop of unop * expression
-  | Binop of binop * expression * expression
+  | Binop of expression * binop * expression
   | Call of qualid * expression list
 
-and typ =
+type typ =
   | TypName of qualid
   | TypRange of qualid * expression * expression
 
-and case_choice =
+type case_choice =
   | ChoiceExpr of expression
   | ChoiceRange of expression * expression
   | ChoiceOthers
 
-and instruction =
+type instruction =
   | Null
   | Assign of qualid * expression
   | ProcCall of qualid * expression list
@@ -81,17 +77,25 @@ and instruction =
   | While of ident option * expression * instruction list * ident option
   | For of ident option * ident * bool * expression * expression * instruction list * ident option
 
-and declaration =
+type declaration =
   (* x, y : [constant] typ [:= expr]; *)
-  | DeclVar of ident list * bool * typ * expression option
+  | DeclVar of ident list * bool * typ option * expression option
   (* type T is range e1 .. e2; *)
   | DeclType of ident * expression * expression
   (* subtype S is typ; *)
   | DeclSubtype of ident * typ
-  (* procedure P [(params)] [is decls begin stmts end [P]]; *)
-  | DeclProc of ident * param list * (declaration list * instruction list * ident option) option
-  (* function F [(params)] return qualid [is decls begin stmts end [F]]; *)
-  | DeclFunc of ident * param list * qualid * (declaration list * instruction list * ident option) option
+  (* renommage *)
+  | DeclRename of ident list * typ * qualid  
+  (* specification procedure*)
+  | DeclProc of ident * (param list) option 
+  (* specification fonction*)
+  | DeclProc of ident * (param list) option * qualid
+  (* definition de procedure*)
+  | DefProc of ident * param list option 
+                 * (declaration list * instruction list * ident option) 
 
+  (* definition de fonction*)
+  | DefFunc of ident * param list option 
+              * qualid * (declaration list * instruction list * ident option) 
 (* Racine de l'AST : un fichier contient une procédure ou fonction principale *)
 type file = declaration
