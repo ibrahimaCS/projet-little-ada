@@ -16,7 +16,7 @@
 %token <Ast.constante> CONST
 %token EOF
 
-%left AND OR ELSE THEN 
+%left AND OR
 %left EQ NEQ LTE GTE LT GT
 %left PLUS MINUS
 %left TIMES SLASH MOD REM
@@ -34,24 +34,19 @@ file:
 
 proc_body:
     | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
-        { DefProc( DeclProc($2, $3), $5, $7) }
+        { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
 ;
 
 func_body:
     | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
-        { DeclFunc( DeclFunc($2, $3, $5), $7, $9) }
+        { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
 ;
-
-/* ------------------------------------------------------------- */
-(*pname:
-    | IDENT {String.lowercase_ascii $1}
-;*)
 
 
 /* ------------------------------------------------------------- */
 params:
-    |  { [] }
-    | LPAREN plist RPAREN { $2 }
+    |                            { None }
+    | LPAREN plist RPAREN        { Some $2 }
 ;
 
 plist:
@@ -64,10 +59,10 @@ param:
 ;
 
 mode:
-    |  { MNone }
-    | IN { Min }
-    | OUT { MOut }
-    | IN OUT { MInOut }
+    |              { In }
+    | IN           { In }
+    | OUT          { Out }
+    | IN OUT       { InOut }
 ;
 
 
@@ -79,44 +74,46 @@ decls:
 
 decl:
     | idents COLON CONSTANT type_opt init_opt SEMI
-        { DObject (ObjDecl ($1, true,  $4, $5)) }
+        { DeclVar ($1, true, $4, $5) }
     | idents COLON type_expr SEMI
-        { DObject (ObjDecl ($1, false, Present $3, Nothing)) }
+        { DeclVar ($1, false, Some $3, None) }
     | idents COLON type_expr ASSIGN expr SEMI
-        { DObject (ObjDecl ($1, false, Present $3, Present $5)) }
+        { DeclVar ($1, false, Some $3, Some $5) }
     | idents COLON type_expr RENAMES qident SEMI
-        { DRename ($1, $3, $5) }
+        { DeclRename ($1, $3, $5) }
     | TYPE IDENT IS RANGE expr DOTDOT expr SEMI
-        { DType (String.lowercase_ascii $2, $5, $7) }
+        { DeclType (String.lowercase_ascii $2, $5, $7) }
     | SUBTYPE IDENT IS type_expr SEMI
-        { DSubtype (String.lowercase_ascii $2, $4) }
+        { DeclSubtype (String.lowercase_ascii $2, $4) }
     | proc_decl { $1 }
     | func_decl { $1 }
 ;
 
 type_opt:
-    | { Nothing }
-    | type_expr { Present $1 }
+    | { None }
+    | type_expr { Some $1 }
 ;
 
 init_opt:
-    | { Nothing }
-    | ASSIGN expr { Present $2 }
+    | { None }
+    | ASSIGN expr  { Some $2 }
 ;
+
 
 proc_decl:
     | PROCEDURE IDENT params SEMI
-        { DProcSpec (ProcSig ($2, $3)) }
+        { DeclProc ($2, $3) }
     | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
-        { DProcBody (ProcSig ($2, $3), $5, $7) }
+        { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
 ;
 
 func_decl:
     | FUNCTION IDENT params RETURN qident SEMI
-        { DFuncSpec (FuncSig ($2, $3, $5)) }
+        { DeclFunc ($2, $3, $5) }
     | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
-        { DFuncBody (FuncSig ($2, $3, $5), $7, $9) }
+        { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
 ;
+
 
 /* ------------------------------------------------------------- */
 idents:
@@ -130,8 +127,8 @@ qident:
 ;
 
 type_expr:
-    | qident { TName $1 }
-    | qident RANGE expr DOTDOT expr { TRange ($1, $3, $5) }
+    | qident { TypName $1 }
+    | qident RANGE expr DOTDOT expr  { TypRange ($1, $3, $5) }
 ;
 
 /* ------------------------------------------------------------- */
@@ -141,52 +138,49 @@ instrs:
 ;
 
 instr:
-    | labels body { Instr ($1, $2) }
-;
-
-labels:
-    | { [] }
-    | LLABEL IDENT RLABEL labels  { String.lowercase_ascii $2::$4 }
+    | LLABEL IDENT RLABEL { Label (String.lowercase_ascii $2) }
+    | body  { $1 }
 ;
 
 body:
-    | NULL SEMI  { INull }
-    | qident ASSIGN expr SEMI  { IAssign($1, $3) }
-    | qident SEMI  { ICall($1, []) }
-    | qident LPAREN exprs RPAREN SEMI  { ICall($1, $3) }
-    | loop_label LOOP instrs END LOOP end_label SEMI  { ILoop ($1, $3) }
-    | loop_label WHILE expr LOOP instrs END LOOP end_label SEMI  { IWhile($1, $3, $5) }
-    | loop_label FOR IDENT IN rev_opt for_range LOOP instrs END LOOP end_label SEMI
-            { IFor($1, String.lowercase_ascii $3, $5, $6, $8) }
+    | NULL SEMI  { Null }
+    | qident ASSIGN expr SEMI  { Assign ($1, $3) }
+    | qident SEMI  { ProcCall ($1, []) }
+    | qident LPAREN exprs RPAREN SEMI    { ProcCall ($1, $3) }
+    | loop_label LOOP instrs END LOOP end_label SEMI
+        { Loop ($1, $3, $6) }
+    | loop_label WHILE expr LOOP instrs END LOOP end_label SEMI
+        { While ($1, $3, $5, $8) }
+    | loop_label FOR IDENT IN rev_opt expr DOTDOT expr LOOP instrs END LOOP end_label SEMI
+        { For ($1, String.lowercase_ascii $3, $5, $6, $8, $10, $13) }
     | IF expr THEN instrs elsifs else_opt END IF SEMI
-        { IIf(($2, $4) :: $5, $6) }
-    | CASE expr IS alts END CASE SEMI  { ICase ($2, $4) }
-    | GOTO IDENT SEMI  { IGoto (String.lowercase_ascii $2) }
-    | EXIT exit_name exit_cond SEMI  { IExit ($2, $3) }
-    | RETURN SEMI  { IReturnP }
-    | RETURN expr SEMI  { IReturnF $2 }
+        { If (($2, $4) :: $5, $6) }
+    | CASE expr IS alts END CASE SEMI
+        { Case ($2, $4) }
+    | GOTO IDENT SEMI
+        { Goto (String.lowercase_ascii $2) }
+    | EXIT exit_name exit_cond SEMI
+        { Exit ($2, $3) }
+    | RETURN SEMI      { Return None }
+    | RETURN expr SEMI    { Return (Some $2) }
 ;
 
 
 loop_label:
-    | { Nothing }
-    | IDENT COLON  { Present (String.lowercase_ascii $1) }
+    |              { None }
+    | IDENT COLON  { Some (String.lowercase_ascii $1) }
 ;
 
 end_label:
-    | { Nothing }
-    | IDENT { Present (String.lowercase_ascii $1) }
+    |              { None }
+    | IDENT        { Some (String.lowercase_ascii $1) }
 ;
 
 rev_opt:
-    | { Nothing }
-    | REVERSE { true }
+    |              { false }
+    | REVERSE      { true }
 ;
 
-for_range:
-    | expr DOTDOT expr  { FRExprs ($1, $3) }
-    | type_expr { FRType $1 }
-;
 
 elsifs:
     | { [] }
@@ -194,18 +188,18 @@ elsifs:
 ;
 
 else_opt:
-    | { Nothing }
-    | ELSE instrs { Present $2 }
+    |              { None }
+    | ELSE instrs  { Some $2 }
 ;
 
 exit_cond:
-    | { Nothing }
-    | WHEN expr  { Present $2 }
+    |              { None }
+    | WHEN expr    { Some $2 }
 ;
 
 exit_name:
-    | { Nothing }
-    | IDENT { Present (String.lowercase_ascii $1) }
+    |              { None }
+    | IDENT        { Some (String.lowercase_ascii $1) }
 ;
 
 /* ------------------------------------------------------------- */
@@ -216,25 +210,25 @@ alts:
 ;
 
 alt:
-    | WHEN choices ARROW instrs { Alt ($2, $4) }
+    | WHEN choices ARROW instrs          { ($2, $4) }
 ;
 
 choices:
-    | choice { [$1] }
-    | choice PIPE choices  { $1 :: $3 }
+    | choice                             { [$1] }
+    | choice PIPE choices                { $1 :: $3 }
 ;
 
 choice:
-    | OTHERS { ChOthers }
-    | expr { ChExpr $1 }
-    | expr DOTDOT expr  { ChRange ($1, $3) }
+    | OTHERS                             { ChoiceOthers }
+    | expr                               { ChoiceExpr $1 }
+    | expr DOTDOT expr                   { ChoiceRange ($1, $3) }
 ;
 
 
 /* ------------------------------------------------------------- */
 end_opt:
-    |  { Nothing }
-    | IDENT { Present $1 }
+    |              { None }
+    | IDENT        { Some (String.lowercase_ascii $1) }
 ;
 
 /* ------------------------------------------------------------- */
@@ -244,9 +238,10 @@ exprs:
 ;
 
 expr:
-    | expr_cmp { $1 }
-    | expr_cmp op_log expr_cmp { EBinop ($1, $2, $3) }
+    | expr_cmp                           { $1 }
+    | expr_cmp op_log expr_cmp           { Binop ($1, $2, $3) }
 ;
+
 
 op_log:
     | AND { And }
@@ -257,59 +252,60 @@ op_log:
 ;
 
 expr_cmp:
-    | expr_add  { $1 }
-    | expr_add op_cmp expr_add { EBinop ($1, $2, $3) }
+    | expr_add                           { $1 }
+    | expr_add op_cmp expr_add           { Binop ($1, $2, $3) }
 ;
 
 op_cmp:
-    | EQ { Eq }
-    | NEQ { Neq }
-    | LE { Le }
-    | GE { Ge }
-    | LT { Lt }
-    | GT { Gt }
+    | EQ                                 { Eq }
+    | NEQ                                { Neq }
+    | LTE                                { Lte }
+    | GTE                                { Gte }
+    | LT                                 { Lt }
+    | GT                                 { Gt }
 ;
 
 expr_add:
-    | expr_mul { $1 }
-    | expr_add op_add expr_mul  { EBinop ($1, $2, $3) }
-    | MINUS expr_mul { EUnop (UMinus, $2) }
+    | expr_mul                           { $1 }
+    | expr_add op_add expr_mul           { Binop ($1, $2, $3) }
+    | MINUS expr_mul                     { Unop (Negative, $2) }
 ;
 
 op_add:
-    | PLUS { Add }
-    | MINUS { Sub }
+    | PLUS                               { Plus }
+    | MINUS                              { Minus }
 ;
 
 expr_mul:
-    | expr_pow  { $1 }
-    | expr_mul op_mul expr_pow  { EBinop ($1, $2, $3) }
+    | expr_pow                           { $1 }
+    | expr_mul op_mul expr_pow           { Binop ($1, $2, $3) }
 ;
 
 op_mul:
-    | TIMES { Mul }
-    | SLASH { Div }
-    | MOD { Mod }
-    | REM { Rem }
+    | TIMES                              { Times }
+    | SLASH                              { Div }
+    | MOD                                { Mod }
+    | REM                                { Rem }
 ;
 
 expr_pow:
-    | expr_unary power_tail  { match $2 with
-                            | Nothing -> $1
-                            | Present e -> EBinop ($1, Pow, e) }
+    | expr_unary power_tail
+        { match $2 with
+            | None -> $1
+            | Some e -> Binop ($1, Pow, e) }
 ;
 
 power_tail:
-    | { Nothing }
-    | POWER expr_unary { Present $2 }
+    |                                    { None }
+    | POWER expr_unary                   { Some $2 }
 ;
 
 expr_unary:
-    | ABS expr_pow  { EUnop (UAbs, $2) }
-    | NOT expr_pow  { EUnop (UNot, $2) }
-    | CONST  { EConst $1 }
-    | qident  { EIdent $1 }
-    | qident LPAREN exprs RPAREN  { ECall ($1, $3) }
-    | LPAREN expr RPAREN { $2 }
+    | ABS expr_pow                       { Unop (Abs, $2) }
+    | NOT expr_pow                       { Unop (Not, $2) }
+    | CONST                              { Cte $1 }
+    | qident                             { Id $1 }
+    | qident LPAREN exprs RPAREN         { Call ($1, $3) }
+    | LPAREN expr RPAREN                 { $2 }
 ;
 
