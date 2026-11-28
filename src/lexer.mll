@@ -37,11 +37,11 @@
     (* Constante décimale *)
     let parse_dec raw =
         let s = no_us raw in
-        if String.contains s '.' then CFloat (float_of_string s, raw)
+        if String.contains s '.' then Double(float_of_string s)
         else
             let v = float_of_string s in
-            if Float.is_integer v  then CInt (int_of_float v, raw)
-            else CFloat (v, raw)
+            if Float.is_integer v  then Entier(int_of_float v)
+            else Double(v)
 
     (* Constante avec base : b # mantisse [.frac] # [E±exp] *)
     let parse_based raw =
@@ -95,8 +95,8 @@
         let base_val = parse_frac 0 int_val 1.0 in
         let value = base_val *. (bf ** float_of_int expo) in
         if fp = "" && expo >= 0 && Float.is_integer value
-        then CInt (int_of_float value, raw)
-        else CFloat (value, raw)
+        then Entier(int_of_float value)
+        else Double(value)
 
     (* Buffer partagé pour les chaînes littérales *)
     let str_buf = Buffer.create 128
@@ -121,7 +121,7 @@ rule token = parse
     | '"' { Buffer.clear str_buf;
             string lexbuf;
             let v = Buffer.contents str_buf in
-            CONST (CString (v, "\""^v^"\"")) }
+            CONST (Chaine(v)) }
 
     (* Constantes mal formées *)
     | digit (digit | '_')* '_'  { lex_err "constante finissant par _" }
@@ -146,11 +146,11 @@ rule token = parse
     | "<<"  { LLABEL }
     | ">>"  { RLABEL }
     | "/="  { NEQ }
-    | "<="  { LE }
-    | ">="  { GE }
+    | "<="  { LTE }
+    | ">="  { GTE }
     | '+'   { PLUS }
     | '-'   { MINUS }
-    | '*'   { MULT }
+    | '*'   { TIMES }
     | '/'   { SLASH }
     | '='   { EQ }
     | '<'   { LT }
