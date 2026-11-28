@@ -91,11 +91,10 @@ type declaration =
   (* specification fonction*)
   | DeclFunc of ident * (param list) option * qualid
   (* definition de procedure*)
-  | DefProc of ident * param list option 
+  | DefProc of declaration 
                  * (declaration list * instruction list * ident option) 
 
   (* definition de fonction*)
-  | DefFunc of ident * param list option 
-              * qualid * (declaration list * instruction list * ident option) 
+  | DefFunc of declaration * (declaration list * instruction list * ident option) 
 (* Racine de l'AST : un fichier contient une procédure ou fonction principale *)
 type file = declaration
