@@ -44,7 +44,7 @@ type mode =
   | InOut
 
 (* Paramètre formel d'une procédure ou d'une fonction *)
-type param = ident list * mode * qualid
+type param = Param of ident list * mode * qualid
 
 (* Types mutuellement récursifs de l'AST *)
 type expression =
