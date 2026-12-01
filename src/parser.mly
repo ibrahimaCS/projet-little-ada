@@ -103,14 +103,14 @@ init_opt:
 proc_decl:
     | PROCEDURE IDENT params SEMI
         { DeclProc ($2, $3) }
-    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
+    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI  /*c'est proc_body non ? */
         { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
 ;
 
 func_decl:
     | FUNCTION IDENT params RETURN qident SEMI
         { DeclFunc ($2, $3, $5) }
-    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
+    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI /*c'est func_body non ? */
         { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
 ;
 

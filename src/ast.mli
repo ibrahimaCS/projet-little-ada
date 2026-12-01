@@ -63,7 +63,8 @@ type case_choice =
   | ChoiceRange of expression * expression
   | ChoiceOthers
 
-type instruction =
+  
+type instruction =     
   | Null
   | Assign of qualid * expression
   | ProcCall of qualid * expression list
@@ -75,7 +76,9 @@ type instruction =
   | Case of expression * (case_choice list * instruction list) list
   | Loop of ident option * instruction list * ident option
   | While of ident option * expression * instruction list * ident option
-  | For of ident option * ident * bool * expression * expression * instruction list * ident option
+  | For of ident option * ident * bool * expression * expression * instruction list * ident option 
+  (*#######dans le constructeur du for ça doit etre expression * expression  ou typ 
+  car dans l'enoncé : soit deux expressions séparées par .. , soit un type #######################  *)
 
 type declaration =
   (* x, y : [constant] typ [:= expr]; *)
@@ -92,7 +95,10 @@ type declaration =
   | DeclFunc of ident * (param list) option * qualid
   (* definition de procedure*)
   | DefProc of declaration 
-                 * (declaration list * instruction list * ident option) 
+                 * (declaration list * instruction list * ident option)  (*#####ici finalement je crois que c'est mieux qu'on 
+                 fasse comme tu m'avait dit (ou comme tu avais fait ) ########*)
+
+  
 
   (* definition de fonction*)
   | DefFunc of declaration * (declaration list * instruction list * ident option) 

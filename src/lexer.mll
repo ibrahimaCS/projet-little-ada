@@ -113,7 +113,8 @@ let base_c = nb '#' hb ('.' hb)? '#' (['e' 'E'] ['+' '-']? nb)?
 
 
 rule token = parse
-    | [' ' '\t' '\r' '\n']+  { token lexbuf }
+    | [' ' '\t' '\r' '\n']+  { token lexbuf }  (*#########ne faudrait il pas avoir \n à part comme ça on pourrat faire 
+                                                    {Lexing.new_line lexbuf; token lexbuf}#############*)
     | "--" [^ '\n']*  { token lexbuf }
 
     | dec_c as s { CONST (parse_dec s) }
@@ -136,7 +137,7 @@ rule token = parse
 
     (* Identifiant ou mot-clé *)
     | ident as s { let l = String.lowercase_ascii s in
-                try Hashtbl.find kw_tbl l with Not_found -> IDENT l}
+                try Hashtbl.find kw_tbl l with Not_found -> IDENT(l)}
 
     (* Opérateurs et ponctuation *)
     | "**"  { POWER }
