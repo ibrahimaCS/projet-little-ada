@@ -63,6 +63,11 @@ type case_choice =
   | ChoiceRange of expression * expression
   | ChoiceOthers
 
+type for_range =
+  | ForExprs of expression * expression
+  | ForType of typ
+
+
 type instruction =
   | Null
   | Assign of qualid * expression
@@ -75,7 +80,9 @@ type instruction =
   | Case of expression * (case_choice list * instruction list) list
   | Loop of ident option * instruction list * ident option
   | While of ident option * expression * instruction list * ident option
-  | For of ident option * ident * bool * expression * expression * instruction list * ident option
+  | For of ident option * ident * bool * for_range * instruction list * ident option
+
+
 
 type declaration =
   (* x, y : [constant] typ [:= expr]; *)
@@ -87,14 +94,13 @@ type declaration =
   (* renommage *)
   | DeclRename of ident list * typ * qualid  
   (* specification procedure*)
-  | DeclProc of ident * (param list) option 
+  | DeclProc of ident * param list option
   (* specification fonction*)
-  | DeclFunc of ident * (param list) option * qualid
+  | DeclFunc of ident * param list option * qualid
   (* definition de procedure*)
-  | DefProc of declaration
-                 * (declaration list * instruction list * ident option) 
+  | DefProc of ident * param list option * declaration list * instruction list * ident option
 
   (* definition de fonction*)
-  | DefFunc of declaration * (declaration list * instruction list * ident option) 
+  | DefFunc of ident * param list option * qualid * declaration list * instruction list * ident option 
 (* Racine de l'AST : un fichier contient une procédure ou fonction principale *)
 type file = declaration

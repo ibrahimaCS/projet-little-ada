@@ -16,11 +16,7 @@
 %token <Ast.constante> CONST
 %token EOF
 
-%left AND OR
-%left EQ NEQ LTE GTE LT GT
-%left PLUS MINUS
-%left TIMES SLASH MOD REM
-%nonassoc ABS NOT POWER
+
 
 %type <Ast.file> file
 %start file
@@ -34,16 +30,16 @@ file:
 
 proc_body:
     | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
-        { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
+        { DefProc ($2, $3,$5, $7, $9) }
 ;
 
 func_body:
     | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
-        { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
+        { DefFunc ($2, $3, $5, $7, $9, $11) }
 ;
 
 
-/* ------------------------------------------------------------- */
+/* ici on definit les non terminaux correspondant aux parametres avec leurs modes */
 params:
     |                            { None }
     | LPAREN plist RPAREN        { Some $2 }
@@ -75,16 +71,14 @@ decls:
 decl:
     | idents COLON CONSTANT type_opt init_opt SEMI
         { DeclVar ($1, true, $4, $5) }
-    | idents COLON type_expr SEMI           /* t'a deja définis type_opt pourquoi ne pas l'utiliser*/
-        { DeclVar ($1, false, Some $3, None) }
-    | idents COLON type_expr ASSIGN expr SEMI /*t'a deja definis init_opt pourquoi ne pas l'utiliser*/
-        { DeclVar ($1, false, Some $3, Some $5) }
+    | idents COLON type_opt init_opt SEMI
+        { DeclVar ($1, false, $3, $4) }
     | idents COLON type_expr RENAMES qident SEMI
         { DeclRename ($1, $3, $5) }
     | TYPE IDENT IS RANGE expr DOTDOT expr SEMI
-        { DeclType (String.lowercase_ascii $2, $5, $7) }
+        { DeclType ( $2, $5, $7) }
     | SUBTYPE IDENT IS type_expr SEMI
-        { DeclSubtype (String.lowercase_ascii $2, $4) }
+        { DeclSubtype ( $2, $4) }
     | proc_decl { $1 }
     | func_decl { $1 }
 ;
@@ -103,15 +97,13 @@ init_opt:
 proc_decl:
     | PROCEDURE IDENT params SEMI
         { DeclProc ($2, $3) }
-    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI  /*c'est proc_body non ? */
-        { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
+    | proc_body {$1}
 ;
 
 func_decl:
     | FUNCTION IDENT params RETURN qident SEMI
         { DeclFunc ($2, $3, $5) }
-    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI /*c'est func_body non ? */
-        { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
+    | func_body { $1 }
 ;
 
 
@@ -133,15 +125,18 @@ type_expr:
 
 /* ------------------------------------------------------------- */
 instrs:
-    | instr { [$1] }
-    | instr instrs  { $1 :: $2 }
+    | instr        { $1 }
+    | instr instrs { $1 @ $2 }
 ;
 
 instr:
-    | LLABEL IDENT RLABEL { Label (String.lowercase_ascii $2) }
-    | body  { $1 }
+    | labels body  { $1 @ [$2] }
 ;
 
+labels:
+    | /* vide */                 { [] }
+    | LLABEL IDENT RLABEL labels { Label $2 :: $4 }
+;
 body:
     | NULL SEMI  { Null }
     | qident ASSIGN expr SEMI  { Assign ($1, $3) }
@@ -151,14 +146,14 @@ body:
         { Loop ($1, $3, $6) }
     | loop_label WHILE expr LOOP instrs END LOOP end_label SEMI
         { While ($1, $3, $5, $8) }
-    | loop_label FOR IDENT IN rev_opt expr DOTDOT expr LOOP instrs END LOOP end_label SEMI
-        { For ($1, String.lowercase_ascii $3, $5, $6, $8, $10, $13) }
+    | loop_label FOR IDENT IN rev_opt for_range LOOP instrs END LOOP end_label SEMI
+        { For ($1, $3, $5, $6, $8, $11) }
     | IF expr THEN instrs elsifs else_opt END IF SEMI
         { If (($2, $4) :: $5, $6) }
     | CASE expr IS alts END CASE SEMI
         { Case ($2, $4) }
     | GOTO IDENT SEMI
-        { Goto (String.lowercase_ascii $2) }
+        { Goto ( $2) }
     | EXIT exit_name exit_cond SEMI
         { Exit ($2, $3) }
     | RETURN SEMI      { Return None }
@@ -168,17 +163,22 @@ body:
 
 loop_label:
     |              { None }
-    | IDENT COLON  { Some (String.lowercase_ascii $1) }
+    | IDENT COLON  { Some ( $1) }
 ;
 
 end_label:
     |              { None }
-    | IDENT        { Some (String.lowercase_ascii $1) }
+    | IDENT        { Some ( $1) }
 ;
 
 rev_opt:
     |              { false }
     | REVERSE      { true }
+;
+
+for_range:
+    | expr DOTDOT expr { ForExprs ($1, $3) }
+    | type_expr        { ForType $1 }
 ;
 
 
@@ -199,7 +199,7 @@ exit_cond:
 
 exit_name:
     |              { None }
-    | IDENT        { Some (String.lowercase_ascii $1) }
+    | IDENT        { Some ( $1) }
 ;
 
 /* ------------------------------------------------------------- */
@@ -228,7 +228,7 @@ choice:
 /* ------------------------------------------------------------- */
 end_opt:
     |              { None }
-    | IDENT        { Some (String.lowercase_ascii $1) }
+    | IDENT        { Some ( $1) }
 ;
 
 /* ------------------------------------------------------------- */

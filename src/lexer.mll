@@ -113,8 +113,8 @@ let base_c = nb '#' hb ('.' hb)? '#' (['e' 'E'] ['+' '-']? nb)?
 
 
 rule token = parse
-    | [' ' '\t' '\r' '\n']+  { token lexbuf }  (*#########ne faudrait il pas avoir \n à part comme ça on pourrat faire 
-                                                    {Lexing.new_line lexbuf; token lexbuf}#############*)
+    | [' ' '\t' '\r']+  { token lexbuf }
+    | '\n'              { Lexing.new_line lexbuf; token lexbuf }
     | "--" [^ '\n']*  { token lexbuf }
 
     | dec_c as s { CONST (parse_dec s) }
