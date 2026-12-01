@@ -75,9 +75,9 @@ decls:
 decl:
     | idents COLON CONSTANT type_opt init_opt SEMI
         { DeclVar ($1, true, $4, $5) }
-    | idents COLON type_expr SEMI
+    | idents COLON type_expr SEMI           /* t'a deja définis type_opt pourquoi ne pas l'utiliser*/
         { DeclVar ($1, false, Some $3, None) }
-    | idents COLON type_expr ASSIGN expr SEMI
+    | idents COLON type_expr ASSIGN expr SEMI /*t'a deja definis init_opt pourquoi ne pas l'utiliser*/
         { DeclVar ($1, false, Some $3, Some $5) }
     | idents COLON type_expr RENAMES qident SEMI
         { DeclRename ($1, $3, $5) }
