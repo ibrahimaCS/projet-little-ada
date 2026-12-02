@@ -75,12 +75,19 @@ decls:
 decl:
     | idents COLON CONSTANT type_opt init_opt SEMI
         { DeclVar ($1, true, $4, $5) }
-    | idents COLON type_expr SEMI           /* t'a deja définis type_opt pourquoi ne pas l'utiliser*/
-        { DeclVar ($1, false, Some $3, None) }
-    | idents COLON type_expr ASSIGN expr SEMI /*t'a deja definis init_opt pourquoi ne pas l'utiliser*/
-        { DeclVar ($1, false, Some $3, Some $5) }
+    /*J'ai plutôt décider d'utiliser init_opt au lieu de type_opt, car
+    type_opt accepterait X : ;
+    Mais avec init_opt on peut avoir X : Integer ; ou X : Integer := 5 ;*/
+    | idents COLON type_expr init_opt SEMI           /* t'a deja définis type_opt pourquoi ne pas l'utiliser*/
+        { DeclVar ($1, false, Some $3, $4) }
+    
+    /* T'as raison ici, c'est maintenant pris en compte dans le précédent
+    | idents COLON type_expr ASSIGN expr SEMI /t'a deja definis init_opt pourquoi ne pas l'utiliser/
+        { DeclVar ($1, false, Some $3, Some $5) } */
+    
     | idents COLON type_expr RENAMES qident SEMI
         { DeclRename ($1, $3, $5) }
+    
     | TYPE IDENT IS RANGE expr DOTDOT expr SEMI
         { DeclType (String.lowercase_ascii $2, $5, $7) }
     | SUBTYPE IDENT IS type_expr SEMI
@@ -103,15 +110,13 @@ init_opt:
 proc_decl:
     | PROCEDURE IDENT params SEMI
         { DeclProc ($2, $3) }
-    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI  /*c'est proc_body non ? */
-        { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
+    | proc_body { $1 }  /*c'est proc_body non ? */
 ;
 
 func_decl:
     | FUNCTION IDENT params RETURN qident SEMI
         { DeclFunc ($2, $3, $5) }
-    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI /*c'est func_body non ? */
-        { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
+    | func_body { $1 }  /*c'est func_body non ? */
 ;
 
 
@@ -151,8 +156,8 @@ body:
         { Loop ($1, $3, $6) }
     | loop_label WHILE expr LOOP instrs END LOOP end_label SEMI
         { While ($1, $3, $5, $8) }
-    | loop_label FOR IDENT IN rev_opt expr DOTDOT expr LOOP instrs END LOOP end_label SEMI
-        { For ($1, String.lowercase_ascii $3, $5, $6, $8, $10, $13) }
+    | loop_label FOR IDENT IN rev_opt for_range LOOP instrs END LOOP end_label SEMI
+        { For ($1, String.lowercase_ascii $3, $5, $6, $8, $11) }
     | IF expr THEN instrs elsifs else_opt END IF SEMI
         { If (($2, $4) :: $5, $6) }
     | CASE expr IS alts END CASE SEMI
@@ -163,6 +168,11 @@ body:
         { Exit ($2, $3) }
     | RETURN SEMI      { Return None }
     | RETURN expr SEMI    { Return (Some $2) }
+;
+
+for_range:
+    | expr DOTDOT expr    { FRExprs ($1, $3) }
+    | type_expr           { FRType $1 }
 ;
 
 

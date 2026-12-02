@@ -63,6 +63,11 @@ type case_choice =
   | ChoiceRange of expression * expression
   | ChoiceOthers
 
+
+type for_range =
+  | FRExprs of expression * expression (* e1..e2*)
+  | FRType of typ (* T ou T range e1..e2 *)
+
 type instruction =
   | Null
   | Assign of qualid * expression
@@ -75,7 +80,8 @@ type instruction =
   | Case of expression * (case_choice list * instruction list) list
   | Loop of ident option * instruction list * ident option
   | While of ident option * expression * instruction list * ident option
-  | For of ident option * ident * bool * expression * expression * instruction list * ident option
+  | For of ident option * ident * bool * for_range * instruction list * ident option
+
 
 type declaration =
   (* x, y : [constant] typ [:= expr]; *)
