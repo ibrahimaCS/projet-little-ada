@@ -1,63 +1,79 @@
-OCAMLC    = ocamlc
+#  Makefile du projet Little Ada
+#  Usage :
+#    make  -> compile l'exécutable « little_ada »
+#    make clean   -> supprime les fichiers compilés
+#    make test    -> lance l'exécutable sur toutes les entrées
+
+OCAMLC = ocamlc
 OCAMLLEX  = ocamllex
 OCAMLYACC = ocamlyacc
 
-SRC      = src
-TEST_SRC = tests/src
-BIN      = bin
-FLAGS    = -I $(SRC)
+SRC = src
+OBJS = $(SRC)/ast.cmo \
+            $(SRC)/parser.cmo  \
+            $(SRC)/lexer.cmo \
+            $(SRC)/print_consts.cmo \
+            $(SRC)/check_scope.cmo  \
+            $(SRC)/check_modes.cmo  \
+            $(SRC)/check_types.cmo  \
+            $(SRC)/main.cmo
 
-# Modules communs du compilateur (à compléter au fil des questions)
-OBJS = $(SRC)/ast.cmo $(SRC)/parser.cmo $(SRC)/lexer.cmo
+TARGET = little_ada
 
-.PHONY: all clean
+.PHONY: all clean test
 
-all: $(BIN)/test_decoupe $(BIN)/test_parser
+all: $(TARGET)
 
-# Règles génériques de compilation OCaml
-$(SRC)/%.cmi: $(SRC)/%.mli
-	$(OCAMLC) $(FLAGS) -c $<
+$(TARGET): $(OBJS)
+	$(OCAMLC) -o $@ $(OBJS)
 
+# generic rules
 $(SRC)/%.cmo: $(SRC)/%.ml
-	$(OCAMLC) $(FLAGS) -c $<
+	$(OCAMLC) -c -I $(SRC) -o $@ $<
 
-$(TEST_SRC)/%.cmo: $(TEST_SRC)/%.ml
-	$(OCAMLC) $(FLAGS) -c $<
+$(SRC)/%.cmi: $(SRC)/%.mli
+	$(OCAMLC) -c -I $(SRC) -o $@ $<
 
-# Génération de l'analyseur lexical et syntaxique dans src/
-$(SRC)/lexer.ml: $(SRC)/lexer.mll
-	$(OCAMLLEX) $<
+# parser / lexer generation
+$(SRC)/parser.ml $(SRC)/parser.mli: $(SRC)/parser.mly
+	$(OCAMLYACC) $(SRC)/parser.mly
 
-$(SRC)/parser.ml: $(SRC)/parser.mly
-	$(OCAMLYACC) $<
+$(SRC)/lexer.ml: $(SRC)/lexer.mll $(SRC)/parser.cmi
+	$(OCAMLLEX) $(SRC)/lexer.mll
 
-$(SRC)/parser.mli: $(SRC)/parser.ml
+# inter-module deps
+$(SRC)/parser.cmi:  $(SRC)/ast.cmo
+$(SRC)/parser.cmo:  $(SRC)/ast.cmo $(SRC)/parser.cmi
+$(SRC)/lexer.cmo:   $(SRC)/ast.cmo $(SRC)/parser.cmi
+$(SRC)/env.cmo:  $(SRC)/ast.cmo
+$(SRC)/print_consts.cmo:   $(SRC)/ast.cmo
+$(SRC)/check_scope.cmo:   $(SRC)/ast.cmo
+$(SRC)/check_modes.cmo:   $(SRC)/ast.cmo
+$(SRC)/check_types.cmo:   $(SRC)/ast.cmo
+$(SRC)/main.cmo:  $(SRC)/ast.cmo $(SRC)/parser.cmi $(SRC)/lexer.cmo \
+							$(SRC)/print_consts.cmo \
+							$(SRC)/check_scope.cmo $(SRC)/check_modes.cmo \
+							$(SRC)/check_types.cmo
 
-# Exécutables de test dans bin/
-$(BIN)/test_decoupe: $(SRC)/lexer.cmo $(TEST_SRC)/test_decoupe.cmo
-	@mkdir -p $(BIN)
-	$(OCAMLC) $(FLAGS) -o $@ $^
 
-$(BIN)/test_parser: $(OBJS) $(TEST_SRC)/test_parser.cmo
-	@mkdir -p $(BIN)
-	$(OCAMLC) $(FLAGS) -o $@ $^
-
-# Exécutable final du projet (à décommenter à la question 6)
-# $(BIN)/little_ada: $(OBJS) $(SRC)/main.cmo
-# 	@mkdir -p $(BIN)
-# 	$(OCAMLC) $(FLAGS) -o $@ $^
-
-# Dépendances entre interfaces (.cmi) et implémentations (.cmo)
-$(SRC)/ast.cmo: $(SRC)/ast.cmi
-$(SRC)/parser.cmi: $(SRC)/parser.mli $(SRC)/ast.cmi
-$(SRC)/parser.cmo: $(SRC)/ast.cmi $(SRC)/parser.cmi
-$(SRC)/lexer.cmo: $(SRC)/parser.cmi
-
-$(TEST_SRC)/test_decoupe.cmo: $(SRC)/lexer.cmo
-$(TEST_SRC)/test_parser.cmo: $(SRC)/ast.cmi $(SRC)/parser.cmi $(SRC)/lexer.cmo
-
+#clean
 clean:
-	rm -f $(SRC)/lexer.ml $(SRC)/parser.ml $(SRC)/parser.mli
-	rm -f $(SRC)/*.cmo $(SRC)/*.cmi
-	rm -f $(TEST_SRC)/*.cmo $(TEST_SRC)/*.cmi
-	rm -f $(BIN)/test_decoupe $(BIN)/test_parser $(BIN)/little_ada
+	rm -f $(SRC)/*.cmo $(SRC)/*.cmi $(SRC)/parser.ml $(SRC)/parser.mli \
+			$(SRC)/lexer.ml $(TARGET) \
+			$(SRC)/tp $(SRC)/test_parse.cmo
+
+
+test: all
+	@echo "--- Tests OK (devraient tous passer) ---"
+	@for f in tests/src/testsFiles/OK/*; do \
+		out=$$(./$(TARGET) "$$f" > /dev/null 2>&1 ; echo $$?); \
+		if [ "$$out" = "0" ]; then echo "  OK   $$(basename $$f)"; \
+		else echo "  ECHEC $$(basename $$f) (rc=$$out)"; fi; \
+	done
+	@echo "--- Tests KO (devraient tous échouer) ---"
+	@for f in tests/src/testsFiles/KO/*; do \
+		out=$$(./$(TARGET) "$$f" > /dev/null 2>&1 ; echo $$?); \
+		if [ "$$out" != "0" ]; then echo "  REJET $$(basename $$f) (rc=$$out)"; \
+		else echo "  FAUX  POSITIF $$(basename $$f)"; fi; \
+	done
+

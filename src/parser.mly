@@ -132,17 +132,18 @@ type_expr:
 ;
 
 instrs:
-    | instr { [$1] }
-    | instr instrs  { $1 :: $2 }
+    | instr { $1 }
+    | instr instrs  { $1 @ $2 }
 ;
 
 instr:
-    | labels body  { [$1] @ [$2] }
+    | labels body  { $1 @ [$2] }
 ;
 
 labels:
     |        { [] }
-    | LLABEL IDENT RLABEL labels { Label $2 :: $4 }
+    | LLABEL IDENT RLABEL labels { Label ($2) :: $4 }
+;
 
 body:
     | NULL SEMI  { Null }

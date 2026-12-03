@@ -89,11 +89,5 @@ and visit_decl d =
         List.iter visit_instr body
 
 (* entry point: a file is always a proc or a func *)
-let print_consts f =
-    match f with
-    | DefProc (_, (decls, body, _))
-    | DefFunc (_, (decls, body, _)) ->
-        List.iter visit_decl decls;
-        List.iter visit_instr body
-    | _ -> ()
+let print_consts f = visit_decl f
 
