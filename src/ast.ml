@@ -112,7 +112,7 @@ type file = declaration
 let print_constante cte = 
   match cte with 
   | Entier i -> Printf.printf "%i\n"  i 
-  | Double d -> Printf.printf "%f\n" d
+  | Double d -> Printf.printf "%g\n" d
   | Chaine s -> Printf.printf "%s\n" s 
 
 
@@ -194,6 +194,12 @@ let rec print_consts_instr instr =
 
   let print_consts fi =
       print_consts_decl fi 
+
+
+(*fonction check_modes*)
+
+let check_modes fi = 
+
        
 
  
