@@ -7,7 +7,6 @@
     exception Lexical_error of string
     let lex_err m = raise (Lexical_error m)
 
-    (* Table des mots-clés *)
     let kw_tbl = Hashtbl.create 64
     let () =
         List.iter (fun (k, v) -> Hashtbl.add kw_tbl k v) [
@@ -43,7 +42,7 @@
             if Float.is_integer v  then Entier(int_of_float v)
             else Double(v)
 
-    (* Constante avec base : b # mantisse [.frac] # [E±exp] *)
+    (* base # mantissa [.frac] # [E+/-exp] *)
     let parse_based raw =
         let i1 = String.index raw '#' in
         let i2 = String.index_from raw (i1+1) '#' in
@@ -64,7 +63,7 @@
                 (no_us (String.sub raw (i2 + 2) (String.length raw - i2 - 2)))
         in
 
-        (* Partie entière : Horner *)
+        (* Horner for integer part *)
         let rec parse_int idx acc =
         if idx >= String.length ip then acc
         else
@@ -77,7 +76,6 @@
                 parse_int (idx + 1) acc'
             end
         in
-        (* Partie fractionnaire : division par la base à chaque chiffre *)
         let rec parse_frac idx acc scale =
             if idx >= String.length fp then acc
             else
@@ -125,22 +123,20 @@ rule token = parse
             let v = Buffer.contents str_buf in
             CONST (Chaine(v)) }
 
-    (* Constantes mal formées *)
+    (* malformed numeric constants *)
     | digit (digit | '_')* '_'  { lex_err "constante finissant par _" }
     | digit (digit | '_')* "__" (digit | '_')*   { lex_err "double underscore dans une constante" }
     | nb '.' '_'   { lex_err "underscore après le point décimal" }
     | nb ['e' 'E'] ['+' '-']? nb '.' { lex_err "point décimal après l'exposant" }
 
-    (* Identifiants mal formés *)
+    (* malformed identifiers *)
     | ident '_' { lex_err "identifiant finissant par _" }
     | ident "__" (letter|digit|'_')*  { lex_err "double underscore dans un identifiant" }
     | '_' letter (letter|digit|'_')* { lex_err "identifiant commençant par _" }
 
-    (* Identifiant ou mot-clé *)
     | ident as s { let l = String.lowercase_ascii s in
                 try Hashtbl.find kw_tbl l with Not_found -> IDENT(l)}
 
-    (* Opérateurs et ponctuation *)
     | "**"  { POWER }
     | ":="  { ASSIGN }
     | "=>"  { ARROW }
@@ -168,7 +164,7 @@ rule token = parse
     | eof     { EOF }
     | _ as c  { lex_err (Printf.sprintf "caractère inattendu '%c'" c) }
 
-(* Règle secondaire : lit le contenu d'une chaîne littérale *)
+(* reads the content of a string literal *)
 and string = parse
     | "\"\"" { Buffer.add_char str_buf '"'; string lexbuf }
     | '"'  { () }

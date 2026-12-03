@@ -32,18 +32,22 @@ file:
     | func_body EOF { $1 }
 ;
 
+pname:
+    | IDENT { $1 }
+    | RANGE { "range" }
+;
+
 proc_body:
-    | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
+    | PROCEDURE pname params IS decls BEGIN instrs END end_opt SEMI
         { DefProc (DeclProc ($2, $3), ($5, $7, $9)) }
 ;
 
 func_body:
-    | FUNCTION IDENT params RETURN qident IS decls BEGIN instrs END end_opt SEMI
+    | FUNCTION pname params RETURN qident IS decls BEGIN instrs END end_opt SEMI
         { DefFunc (DeclFunc ($2, $3, $5), ($7, $9, $11)) }
 ;
 
 
-/* ------------------------------------------------------------- */
 params:
     |                            { None }
     | LPAREN plist RPAREN        { Some $2 }
@@ -66,7 +70,6 @@ mode:
 ;
 
 
-/* ------------------------------------------------------------- */
 decls:
     |  { [] }
     | decl decls { $1 :: $2 }
@@ -108,19 +111,18 @@ init_opt:
 
 
 proc_decl:
-    | PROCEDURE IDENT params SEMI
+    | PROCEDURE pname params SEMI
         { DeclProc ($2, $3) }
     | proc_body { $1 }  /*c'est proc_body non ? */
 ;
 
 func_decl:
-    | FUNCTION IDENT params RETURN qident SEMI
+    | FUNCTION pname params RETURN qident SEMI
         { DeclFunc ($2, $3, $5) }
     | func_body { $1 }  /*c'est func_body non ? */
 ;
 
 
-/* ------------------------------------------------------------- */
 idents:
     | IDENT { [$1] }
     | IDENT COMMA idents { $1 :: $3 }
@@ -136,7 +138,6 @@ type_expr:
     | qident RANGE expr DOTDOT expr  { TypRange ($1, $3, $5) }
 ;
 
-/* ------------------------------------------------------------- */
 instrs:
     | instr { [$1] }
     | instr instrs  { $1 :: $2 }
@@ -212,7 +213,6 @@ exit_name:
     | IDENT        { Some (String.lowercase_ascii $1) }
 ;
 
-/* ------------------------------------------------------------- */
 
 alts:
     | alt { [$1] }
@@ -229,19 +229,17 @@ choices:
 ;
 
 choice:
-    | OTHERS                             { ChoiceOthers }
-    | expr                               { ChoiceExpr $1 }
-    | expr DOTDOT expr                   { ChoiceRange ($1, $3) }
+    | OTHERS                          { ChoiceOthers }
+    | expr                            { ChoiceExpr $1 }
+    | expr DOTDOT expr                { ChoiceRange ($1, $3) }
 ;
 
 
-/* ------------------------------------------------------------- */
 end_opt:
-    |              { None }
-    | IDENT        { Some (String.lowercase_ascii $1) }
+    |      { None }
+    | pname   { Some $1 }
 ;
 
-/* ------------------------------------------------------------- */
 exprs:
     | expr { [$1] }
     | expr COMMA exprs { $1 :: $3 }

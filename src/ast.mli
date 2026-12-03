@@ -64,7 +64,7 @@ type case_choice =
   | ChoiceOthers
 
   
-type instruction =     
+type instruction =
   | Null
   | Assign of qualid * expression
   | ProcCall of qualid * expression list
