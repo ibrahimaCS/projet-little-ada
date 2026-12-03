@@ -30,7 +30,7 @@ file:
 
 proc_body:
     | PROCEDURE IDENT params IS decls BEGIN instrs END end_opt SEMI
-        { DefProc ($2, $3,$5, $7, $9) }
+        { DefProc ($2,$3,$5,$7,$9) }
 ;
 
 func_body:

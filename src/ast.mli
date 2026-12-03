@@ -104,3 +104,6 @@ type declaration =
   | DefFunc of ident * param list option * qualid * declaration list * instruction list * ident option 
 (* Racine de l'AST : un fichier contient une procédure ou fonction principale *)
 type file = declaration
+
+val print_consts : file -> unit
+
