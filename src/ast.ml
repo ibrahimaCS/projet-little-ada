@@ -91,16 +91,18 @@ type declaration =
   (* subtype S is typ; *)
   | DeclSubtype of ident * typ
   (* renommage *)
-  | DeclRename of ident list * typ * qualid  
+  | DeclRename of ident list * typ * qualid
   (* specification procedure*)
-  | DeclProc of ident * (param list) option 
+  | DeclProc of ident * (param list) option
   (* specification fonction*)
   | DeclFunc of ident * (param list) option * qualid
   (* definition de procedure*)
   | DefProc of declaration
-                 * (declaration list * instruction list * ident option) 
+                 * (declaration list * instruction list * ident option)
 
   (* definition de fonction*)
-  | DefFunc of declaration * (declaration list * instruction list * ident option) 
+  | DefFunc of declaration * (declaration list * instruction list * ident option)
 (* Racine de l'AST : un fichier contient une procédure ou fonction principale *)
 type file = declaration
+
+

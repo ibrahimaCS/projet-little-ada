@@ -78,15 +78,8 @@ decls:
 decl:
     | idents COLON CONSTANT type_opt init_opt SEMI
         { DeclVar ($1, true, $4, $5) }
-    /*J'ai plutôt décider d'utiliser init_opt au lieu de type_opt, car
-    type_opt accepterait X : ;
-    Mais avec init_opt on peut avoir X : Integer ; ou X : Integer := 5 ;*/
-    | idents COLON type_expr init_opt SEMI           /* t'a deja définis type_opt pourquoi ne pas l'utiliser*/
+    | idents COLON type_expr init_opt SEMI
         { DeclVar ($1, false, Some $3, $4) }
-    
-    /* T'as raison ici, c'est maintenant pris en compte dans le précédent
-    | idents COLON type_expr ASSIGN expr SEMI /t'a deja definis init_opt pourquoi ne pas l'utiliser/
-        { DeclVar ($1, false, Some $3, Some $5) } */
     
     | idents COLON type_expr RENAMES qident SEMI
         { DeclRename ($1, $3, $5) }
@@ -113,13 +106,13 @@ init_opt:
 proc_decl:
     | PROCEDURE pname params SEMI
         { DeclProc ($2, $3) }
-    | proc_body { $1 }  /*c'est proc_body non ? */
+    | proc_body { $1 }
 ;
 
 func_decl:
     | FUNCTION pname params RETURN qident SEMI
         { DeclFunc ($2, $3, $5) }
-    | func_body { $1 }  /*c'est func_body non ? */
+    | func_body { $1 }
 ;
 
 
@@ -144,9 +137,12 @@ instrs:
 ;
 
 instr:
-    | LLABEL IDENT RLABEL { Label (String.lowercase_ascii $2) }
-    | body  { $1 }
+    | labels body  { [$1] @ [$2] }
 ;
+
+labels:
+    |        { [] }
+    | LLABEL IDENT RLABEL labels { Label $2 :: $4 }
 
 body:
     | NULL SEMI  { Null }
