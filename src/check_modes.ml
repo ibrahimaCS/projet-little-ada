@@ -22,10 +22,35 @@ let mode_to_kind = function
     | Out -> WriteOnly
     | InOut -> ReadWrite
 
-(* only look at the last component of a qualified id *)
-let lookup env qid =
-    let name = List.nth qid (List.length qid - 1) in
-    List.assoc_opt name env
+(* true if a is a prefix of b *)
+let rec starts_with a b =
+    match a, b with
+    | [], _ -> true
+    | _, [] -> false
+    | x::xs, y::ys -> x = y && starts_with xs ys
+
+
+(* true if sub appears as a contiguous sub-sequence anywhere in lst *)
+let is_sub_seq sub lst =
+    let rec aux l =
+        match l with
+        | [] -> sub = []
+        | _ :: xs -> starts_with sub l || aux xs
+    in aux lst
+
+
+(* look up the mode of a qualified id.
+    if the path doesn't match the enclosing procs, return None
+   so the mode check stays quiet (scope will report it) *)
+let lookup env anc qid =
+    let last = List.nth qid (List.length qid - 1) in
+    let prefix =
+        match List.rev qid with
+        | _ :: rest -> List.rev rest
+        | [] -> []
+    in
+    if prefix <> [] && not (is_sub_seq prefix anc) then None
+    else List.assoc_opt last env
 
 
 let is_writable = function
@@ -39,26 +64,26 @@ let is_readable = function
     | Some WriteOnly -> false
     | Some _ -> true
 
-let check_assign env q =
-    if not (is_writable (lookup env q)) then
+let check_assign env anc q =
+    if not (is_writable (lookup env anc q)) then
         error ("affectation interdite vers " ^ String.concat "." q)
 
-let check_read env q =
-    if not (is_readable (lookup env q)) then
+let check_read env anc q =
+    if not (is_readable (lookup env anc q)) then
         error ("lecture interdite de " ^ String.concat "." q)
 
 
-let rec check_expr env e =
+let rec check_expr env anc e =
     match e with
     | Cte _ -> ()
-    | Id q -> check_read env q
-    | Unop (_, e1) -> check_expr env e1
-    | Binop (a, _, b) -> check_expr env a; check_expr env b
-    | Call (_, args) -> List.iter (check_expr env) args
+    | Id q -> check_read env anc q
+    | Unop (_, e1) -> check_expr env anc e1
+    | Binop (a, _, b) -> check_expr env anc a; check_expr env anc b
+    | Call (_, args) -> List.iter (check_expr env anc) args
 
 
-let get_params env qid =
-    match lookup env qid with
+let get_params env anc qid =
+    match lookup env anc qid with
     | Some (Callable ps) -> ps
     | _ -> None
 
@@ -73,36 +98,34 @@ let rec expand_modes = function
         List.map (fun _ -> m) names @ expand_modes rest
 
 
-(* checks the args against the expected modes *)
-let rec check_args env args modes =
+let rec check_args env anc args modes =
     match args, modes with
     | [], _ -> ()
     | a :: ar, [] ->
-        (* no more modes: assume read-only *)
-        check_expr env a;
-        check_args env ar []
+        check_expr env anc a;
+        check_args env anc ar []
     | a :: ar, m :: mr ->
         (match m with
-        | In -> check_expr env a
+        | In -> check_expr env anc a
         | Out ->
             (match a with
-                | Id qa -> check_assign env qa
+                | Id qa -> check_assign env anc qa
                 | _ -> error "argument en mode out doit être un identifiant")
         | InOut ->
-            check_expr env a;
+            check_expr env anc a;
             (match a with
-                | Id qa -> check_assign env qa
+                | Id qa -> check_assign env anc qa
                 | _ -> error "argument en mode in out doit être un identifiant"));
-        check_args env ar mr
+        check_args env anc ar mr
 
 
-let check_call env q args =
+let check_call env anc q args =
     let modes =
-        match get_params env q with
-        | None -> List.map (fun _ -> In) args   (* unknown: assume in *)
+        match get_params env anc q with
+        | None -> List.map (fun _ -> In) args
         | Some ps -> expand_modes ps
     in
-    check_args env args modes
+    check_args env anc args modes
 
 
 let rec params_to_env = function
@@ -129,64 +152,63 @@ let rec collect_decls = function
         e @ collect_decls rest
 
 
-let rec check_instr env i =
+let rec check_instr env anc i =
     match i with
     | Null | Label _ | Goto _ -> ()
     | Assign (q, e) ->
-        check_assign env q;
-        check_expr env e
-    | ProcCall (q, args) -> check_call env q args
+        check_assign env anc q;
+        check_expr env anc e
+    | ProcCall (q, args) -> check_call env anc q args
     | Return None | Exit (_, None) -> ()
-    | Return (Some e) | Exit (_, Some e) -> check_expr env e
-    | Loop (_, body, _) -> List.iter (check_instr env) body
+    | Return (Some e) | Exit (_, Some e) -> check_expr env anc e
+    | Loop (_, body, _) -> List.iter (check_instr env anc) body
     | While (_, c, body, _) ->
-        check_expr env c;
-        List.iter (check_instr env) body
+        check_expr env anc c;
+        List.iter (check_instr env anc) body
     | For (_, var, _, fr, body, _) ->
-        (* the loop var is bound inside the body only, and is read-only *)
         (match fr with
-        | FRExprs (e1, e2) -> check_expr env e1; check_expr env e2
+        | FRExprs (e1, e2) -> check_expr env anc e1; check_expr env anc e2
         | FRType _ -> ());
         let env' = (var, ReadOnly) :: env in
-        List.iter (check_instr env') body
+        List.iter (check_instr env' anc) body
     | If (branches, elseb) ->
         List.iter (fun (c, body) ->
-            check_expr env c;
-            List.iter (check_instr env) body
+            check_expr env anc c;
+            List.iter (check_instr env anc) body
         ) branches;
         (match elseb with
         | None -> ()
-        | Some b -> List.iter (check_instr env) b)
+        | Some b -> List.iter (check_instr env anc) b)
     | Case (e, alts) ->
-        check_expr env e;
+        check_expr env anc e;
         List.iter (fun (choices, body) ->
             List.iter (fun c ->
             match c with
-            | ChoiceExpr e -> check_expr env e
-            | ChoiceRange (a, b) -> check_expr env a; check_expr env b
+            | ChoiceExpr e -> check_expr env anc e
+            | ChoiceRange (a, b) -> check_expr env anc a; check_expr env anc b
             | ChoiceOthers -> ()
             ) choices;
-            List.iter (check_instr env) body
+            List.iter (check_instr env anc) body
         ) alts
 
 
-(* env already contains every declaration visible in this scope *)
-let rec check_decls env decls =
+let rec check_decls env anc decls =
     List.iter (fun d ->
         match d with
-        | DeclVar (_, _, _, Some e) -> check_expr env e
+        | DeclVar (_, _, _, Some e) -> check_expr env anc e
         | DeclType (_, lo, hi) ->
-            check_expr env lo;
-            check_expr env hi
-        | DefProc (DeclProc (_, params_opt), (sub_decls, body, _))
-        | DefFunc (DeclFunc (_, params_opt, _), (sub_decls, body, _)) ->
+            check_expr env anc lo;
+            check_expr env anc hi
+        | DefProc (DeclProc (name, params_opt), (sub_decls, body, _))
+        | DefFunc (DeclFunc (name, params_opt, _), (sub_decls, body, _)) ->
             let sub_env =
-            params_to_env (params_or_empty params_opt)
-            @ collect_decls sub_decls
-            @ env
+                params_to_env (params_or_empty params_opt)
+                @ collect_decls sub_decls
+                @ env
             in
-            check_decls sub_env sub_decls;
-            List.iter (check_instr sub_env) body
+            let sub_anc = anc @ [name] in
+            check_decls sub_env sub_anc sub_decls;
+            List.iter (check_instr sub_env sub_anc) body
         | _ -> ()
     ) decls
 
@@ -194,6 +216,6 @@ let rec check_decls env decls =
 let check_modes f =
     error_count := 0;
     let top_env = collect_decls [f] in
-    check_decls top_env [f];
+    check_decls top_env [] [f];
     !error_count = 0
 
