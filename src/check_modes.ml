@@ -191,7 +191,7 @@ let rec check_instr env anc i =
             List.iter (check_instr env anc) body
         ) alts
 
-check_typ env anc  t =
+let check_typ env anc  t =
             match t with
             | TypName _ -> ()
             | TypRange (_, lo, hi) ->

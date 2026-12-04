@@ -142,7 +142,6 @@ and type_of_binop env op a b =
       (* if one side is universal, keep the concrete one *)
       if ta = t_univ_int || ta = t_univ_real then tb
       else ta
-      else ta
   | Eq | Neq | Lt | Lte | Gt | Gte ->
       if not (same_type ta tb) then
         error "comparaison entre types incompatibles";
