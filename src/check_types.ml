@@ -20,8 +20,8 @@ let t_int   = "integer"
 let t_float = "float"
 let t_bool  = "boolean"
 let t_char  = "character"
-let t_univ  = "__universal__"
-
+let t_univ_int  = "_universal_integer_"
+let t_univ_real = "_universal_real_"
 (* what we store in the env for each name *)
 type entry =
   | EVar of string          (* variable, const, param: its type *)
@@ -57,8 +57,12 @@ let canon_of_typ env t =
 let same_type a b =
   if a = "" || b = "" then false
   else if a = b then true
-  else if a = t_univ && b <> t_bool && b <> t_char then true
-  else if b = t_univ && a <> t_bool && a <> t_char then true
+  (* universal_integer : compatible avec tout sauf bool et char *)
+  else if a = t_univ_int && b <> t_bool && b <> t_char then true
+  else if b = t_univ_int && a <> t_bool && a <> t_char then true
+  (* universal_real : compatible uniquement avec float *)
+  else if a = t_univ_real && b = t_float then true
+  else if b = t_univ_real && a = t_float then true
   else false
 
 
@@ -87,8 +91,8 @@ let string_of_binop = function
 (* returns the type of an expression, and checks on the way *)
 let rec type_of_expr env e =
   match e with
-  | Cte (Entier _) -> t_univ
-  | Cte (Double _) -> t_univ
+  | Cte (Entier _) -> t_univ_int
+  | Cte (Double _) -> t_univ_real
   | Cte (Chaine _) -> t_char
   | Id q -> type_of_lookup env q
   | Unop (Not, e1) ->
@@ -136,7 +140,8 @@ and type_of_binop env op a b =
       if same_type ta t_bool || same_type tb t_bool then
         error "opérateur arithmétique sur Boolean interdit";
       (* if one side is universal, keep the concrete one *)
-      if ta = t_univ then tb
+      if ta = t_univ_int || ta = t_univ_real then tb
+      else ta
       else ta
   | Eq | Neq | Lt | Lte | Gt | Gte ->
       if not (same_type ta tb) then

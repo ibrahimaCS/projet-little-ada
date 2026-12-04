@@ -119,7 +119,7 @@ let rec check_args env anc args modes =
         check_args env anc ar mr
 
 
-let check_call env anc q args =
+ and  check_call env anc q args =
     let modes =
         match get_params env anc q with
         | None -> List.map (fun _ -> In) args
@@ -191,15 +191,28 @@ let rec check_instr env anc i =
             List.iter (check_instr env anc) body
         ) alts
 
+check_typ env anc  t =
+            match t with
+            | TypName _ -> ()
+            | TypRange (_, lo, hi) ->
+                check_expr env anc lo;
+                check_expr env anc hi
 
 let rec check_decls env anc decls =
     List.iter (fun d ->
         match d with
-        | DeclVar (_, _, _, Some e) -> check_expr env anc e
+        | DeclVar (_, _, typ_opt, Some e) -> check_expr env anc e ;
+                                        Option.iter (check_typ env anc ) typ_opt
+        
         | DeclType (_, lo, hi) ->
             check_expr env anc lo;
             check_expr env anc hi
+        | DeclSubtype (_,typ) -> check_typ env anc typ
+        
+        | DeclRename (_,typ,_) -> check_typ env anc typ 
+        
         | DefProc (DeclProc (name, params_opt), (sub_decls, body, _))
+        
         | DefFunc (DeclFunc (name, params_opt, _), (sub_decls, body, _)) ->
             let sub_env =
                 params_to_env (params_or_empty params_opt)
